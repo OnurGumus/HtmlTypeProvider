@@ -461,6 +461,35 @@ let escapeTests = testList "Escaping" [
     testCase "RenderRawText collapses escapes" <| fun () ->
         let result = TemplateRuntime.RenderRawText "$${x} ${A} $$$ $" [| "A" |] [| box "v" |]
         Expect.equal result "${x} v $$$ $" ""
+
+    testCase "Runtime tokens match the regex they replace" <| fun () ->
+        // The runtime scans by hand (zero03 has no Regex); this is the regex
+        // it must agree with, tried on random strings of the characters that matter.
+        let re =
+            System.Text.RegularExpressions.Regex(@"\$\$(?=\$*\{)|\$\{(\w+)\}")
+        let viaRegex (t: string) (names: string[]) (values: obj[]) =
+            re.Replace(t, fun m ->
+                if m.Value = "$$" then "$"
+                else
+                    match Array.tryFindIndex ((=) m.Groups.[1].Value) names with
+                    | Some i -> string values.[i]
+                    | None -> m.Value)
+        let alphabet = "$${}}a_1 é-́"
+        let random = System.Random(1234)
+        for _ in 1 .. 20000 do
+            let t =
+                System.String(Array.init (random.Next(12)) (fun _ ->
+                    alphabet.[random.Next(alphabet.Length)]))
+            let expectedNames =
+                [| for m in re.Matches(t) do
+                     if m.Value <> "$$" then m.Groups.[1].Value |]
+                |> Array.distinct
+            let names = TemplateRuntime.ExtractHoleNames t
+            Expect.equal names expectedNames t
+            let values = names |> Array.map (fun n -> box ("<" + n + ">"))
+            Expect.equal
+                (TemplateRuntime.RenderRawText t names values)
+                (viaRegex t names values) t
 ]
 
 [<Tests>]
