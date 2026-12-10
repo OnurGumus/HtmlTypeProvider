@@ -15,7 +15,8 @@
     <!-- NU5100: design-time DLLs intentionally outside lib/ -->
     <NoWarn>$(NoWarn);NU5100</NoWarn>
     <!-- NU5103, NU5128: NuGet doesn't know lib/zero03/ (ZeroCSharp.Sdk's framework),
-         which has no dependencies to list. ZeroCSharp.Sdk's own packages say the same. -->
+         which has no dependencies to list. ZeroCSharp.Sdk's own packages say the same.
+         The warnings are off for the whole package, lib/net10.0/ included. -->
     <NoWarn>$(NoWarn);NU5103;NU5128</NoWarn>
   </PropertyGroup>
   <ItemGroup>

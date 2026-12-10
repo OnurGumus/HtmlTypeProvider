@@ -8996,6 +8996,13 @@ namespace ProviderImplementation.ProvidedTypes
             with err -> Choice2Of2 err
 
         let targetAssembliesTable_ =  ConcurrentDictionary<string, Choice<Assembly, _>>()
+        // A file can hold an assembly of another name: ZeroCSharp.Sdk gives fsc
+        // System.Private.CoreLib as System.Runtime.dll, the file name fsc takes its
+        // primary assembly from. Types name the assembly, not the file, so each
+        // assembly is also found by its own name, here. A table of its own, used
+        // only when no file has the name, so that an alias never keeps a later
+        // file of that name from being read.
+        let targetAssemblyAliases_ =  ConcurrentDictionary<string, Choice<Assembly, exn>>()
         let targetAssemblies_ = ResizeArray<Assembly>()
         let targetAssembliesQueue = ResizeArray<_>()
         let registerTargetAssemblyPaths (targetAssemblyPaths: string array) =
@@ -9009,13 +9016,11 @@ namespace ProviderImplementation.ProvidedTypes
                     | Choice2Of2 _ -> ()
                     | Choice1Of2 asm ->
                         targetAssemblies_.Add asm
-                        // A file can hold an assembly of another name: ZeroCSharp.Sdk
-                        // gives fsc System.Private.CoreLib as System.Runtime.dll, the
-                        // file name fsc takes its primary assembly from. Types name
-                        // the assembly, not the file, so find it by that name too.
-                        let name = asm.GetName().Name
-                        if not (isNull name) && not (targetAssembliesTable_.ContainsKey name) then
-                            targetAssembliesTable_.[name] <- reader)
+                        // Reading the name reads the manifest, which a module
+                        // without one doesn't have: then there is no alias.
+                        let name = try asm.GetName().Name with _ -> null
+                        if not (isNull name) && name <> simpleName then
+                            targetAssemblyAliases_.TryAdd(name, reader) |> ignore)
 
         do registerTargetAssemblyPaths initialTargetAssemblyPaths
 
@@ -9038,6 +9043,7 @@ namespace ProviderImplementation.ProvidedTypes
         let tryBindTargetAssemblySimple(simpleName:string): Choice<Assembly, exn> =
             let table = getTargetAssembliesTable()
             if table.ContainsKey(simpleName) then table.[simpleName]
+            elif targetAssemblyAliases_.ContainsKey(simpleName) then targetAssemblyAliases_.[simpleName]
             else Choice2Of2 (Exception(sprintf "assembly %s not found" simpleName))
 
         let sourceAssembliesTable_ =  ConcurrentDictionary<string, Assembly>()
@@ -14099,10 +14105,13 @@ namespace ProviderImplementation.ProvidedTypes
             match templateParameter with
             | (Lambdas(_, Call(_, minfo1, _)) | Call(_, minfo1, _)) ->
                 let targetType = convTypeToTgt minfo1.DeclaringType
-                let minfo1 = targetType.GetMethod(minfo1.Name, bindAll)
+                let minfo1 =
+                    try targetType.GetMethod(minfo1.Name, bindAll)
+                    with :? AmbiguousMatchException -> null
                 // A smaller FSharp.Core (ZeroCSharp.Sdk's) can lack some of these,
                 // such as GetArray2D: code built against it can't call them, so the
-                // pattern never matches.
+                // pattern never matches. Nor can one that has overloads of the name
+                // be told apart by name alone.
                 if isNull minfo1 then (fun _ -> None) else
                 let isg1 = minfo1.IsGenericMethod
                 let gmd = 
