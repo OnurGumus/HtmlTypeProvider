@@ -2,5 +2,8 @@
   "sdk": {
     "version": "10.0.100",
     "rollForward": "latestFeature"
+  },
+  "msbuild-sdks": {
+    "ZeroCSharp.Sdk": "0.22.0"
   }
 }

@@ -14,6 +14,9 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <!-- NU5100: design-time DLLs intentionally outside lib/ -->
     <NoWarn>$(NoWarn);NU5100</NoWarn>
+    <!-- NU5103, NU5128: NuGet doesn't know lib/zero03/ (ZeroCSharp.Sdk's framework),
+         which has no dependencies to list. ZeroCSharp.Sdk's own packages say the same. -->
+    <NoWarn>$(NoWarn);NU5103;NU5128</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="NodeTypes.fs" />
@@ -49,5 +52,21 @@
           Pack="true"
           PackagePath="typeproviders\fsharp41\netstandard2.0\" />
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <!-- The same runtime built for zero03 (ZeroCSharp.Sdk programs, no .NET
+       runtime), packed at lib/zero03/. fsc finds the provider from there in the
+       package's typeproviders/ folder, as it does from lib/net10.0/. The reference
+       only orders the builds: a zero03 project's output can't be referenced from
+       net10.0, so the framework negotiation is skipped. -->
+  <ItemGroup>
+    <ProjectReference Include="..\HtmlTypeProvider.Zero\HtmlTypeProvider.Zero.fsproj"
+                      ReferenceOutputAssembly="false"
+                      SkipGetTargetFrameworkProperties="true"
+                      UndefineProperties="TargetFramework"
+                      PrivateAssets="all" />
+    <None Include="..\HtmlTypeProvider.Zero\bin\$(Configuration)\zero03\HtmlTypeProvider.dll"
+          Pack="true"
+          PackagePath="lib\zero03\" />
   </ItemGroup>
 </Project>

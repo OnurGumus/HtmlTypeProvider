@@ -1,0 +1,20 @@
+<!-- The runtime library again, built for zero03: programs made with
+     ZeroCSharp.Sdk, which run without the .NET runtime. The same source files
+     as ../HtmlTypeProvider; HtmlTypeProvider.fsproj packs the result at
+     lib/zero03/ beside lib/net10.0/. The SDK's version is in global.json
+     (msbuild-sdks). -->
+<Project Sdk="ZeroCSharp.Sdk">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <!-- The provider's generated code names this assembly. -->
+    <AssemblyName>HtmlTypeProvider</AssemblyName>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../HtmlTypeProvider/NodeTypes.fs" />
+    <Compile Include="../HtmlTypeProvider/Attr.fs" />
+    <Compile Include="../HtmlTypeProvider/Node.fs" />
+    <Compile Include="../HtmlTypeProvider/TemplatingInternals.fs" />
+    <Compile Include="../HtmlTypeProvider/TemplateRuntime.fs" />
+  </ItemGroup>
+</Project>
