@@ -9005,9 +9005,17 @@ namespace ProviderImplementation.ProvidedTypes
                   if not (targetAssembliesTable_.ContainsKey simpleName) then
                     let reader = mkReader ref 
                     targetAssembliesTable_.[simpleName] <- reader
-                    match reader with 
-                    | Choice2Of2 _ -> () 
-                    | Choice1Of2 asm -> targetAssemblies_.Add asm)
+                    match reader with
+                    | Choice2Of2 _ -> ()
+                    | Choice1Of2 asm ->
+                        targetAssemblies_.Add asm
+                        // A file can hold an assembly of another name: ZeroCSharp.Sdk
+                        // gives fsc System.Private.CoreLib as System.Runtime.dll, the
+                        // file name fsc takes its primary assembly from. Types name
+                        // the assembly, not the file, so find it by that name too.
+                        let name = asm.GetName().Name
+                        if not (isNull name) && not (targetAssembliesTable_.ContainsKey name) then
+                            targetAssembliesTable_.[name] <- reader)
 
         do registerTargetAssemblyPaths initialTargetAssemblyPaths
 
@@ -14092,6 +14100,10 @@ namespace ProviderImplementation.ProvidedTypes
             | (Lambdas(_, Call(_, minfo1, _)) | Call(_, minfo1, _)) ->
                 let targetType = convTypeToTgt minfo1.DeclaringType
                 let minfo1 = targetType.GetMethod(minfo1.Name, bindAll)
+                // A smaller FSharp.Core (ZeroCSharp.Sdk's) can lack some of these,
+                // such as GetArray2D: code built against it can't call them, so the
+                // pattern never matches.
+                if isNull minfo1 then (fun _ -> None) else
                 let isg1 = minfo1.IsGenericMethod
                 let gmd = 
                     if minfo1.IsGenericMethodDefinition then 
